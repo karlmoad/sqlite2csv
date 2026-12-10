@@ -3,7 +3,10 @@
 //
 // Usage:
 //
-//	sqlite2csv [-out DIR] [-blob hex|base64|raw] [-null TEXT] [-header=true] database.db
+//	sqlite2csv [-out DIR] [-blob hex|base64|raw] [-null TEXT] [-header=true] [-schema] database.db
+//
+// With -schema, a Snowflake-compatible CREATE TABLE statement for each table
+// is also written to <table>.sql.
 package main
 
 import (
@@ -27,6 +30,7 @@ type options struct {
 	blobMode string
 	nullText string
 	header   bool
+	schema   bool
 }
 
 func main() {
@@ -35,6 +39,7 @@ func main() {
 	flag.StringVar(&opt.blobMode, "blob", "hex", "how to write BLOB values: hex, base64 or raw")
 	flag.StringVar(&opt.nullText, "null", "", "text to write for NULL values")
 	flag.BoolVar(&opt.header, "header", true, "write a header row of column names")
+	flag.BoolVar(&opt.schema, "schema", false, "also write each table's Snowflake-compatible CREATE TABLE statement to <out>/<table>.sql")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(),
 			"Usage: %s [options] <database.db>\n\nExports every table to <out>/<table>.csv.\n\nOptions:\n",
@@ -98,6 +103,16 @@ func run(dbPath string, opt options) error {
 			continue
 		}
 		fmt.Printf("%-30s -> %s (%d rows)\n", t, path, n)
+
+		if opt.schema {
+			sqlPath := filepath.Join(opt.outDir, fileNameFor(t)+".sql")
+			if err := exportSchema(db, t, sqlPath); err != nil {
+				fmt.Fprintf(os.Stderr, "error: table %q schema: %v\n", t, err)
+				failed = append(failed, t)
+				continue
+			}
+			fmt.Printf("%-30s -> %s\n", "", sqlPath)
+		}
 	}
 
 	if len(failed) > 0 {
@@ -182,6 +197,16 @@ func exportTable(db *sql.DB, table, path string, opt options) (count int, err er
 
 	w.Flush()
 	return count, w.Error()
+}
+
+// exportSchema writes a Snowflake-compatible CREATE TABLE statement for the
+// table to path (see snowflake.go).
+func exportSchema(db *sql.DB, table, path string) error {
+	ddl, err := snowflakeDDL(db, table)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(ddl), 0o644)
 }
 
 func formatValue(v any, opt options) string {
