@@ -6,7 +6,7 @@ Each output file is named after the table it came from: \<table\>.csv
 
 Usage:
 ```
-    sqlite2csv [-out DIR] [-blob hex|base64|raw] [-null TEXT] [-header=true] database.db
+    sqlite2csv [-out DIR] [-blob hex|base64|raw] [-null TEXT] [-header=true] [-schema] database.db
 ```
 
 Options:
