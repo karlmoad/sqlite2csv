@@ -17,8 +17,18 @@ Options:
 - header=false: leaves out the header row.
 - schema: outputs a Snowflake compatible DDL statement for the table alongside the data file 
 
+
+Dependencies:
+ Golang 1.27
+
 Build:
 
+clone this repository
+
+run:
+
 ```
+    cd <dir>
+    go mod tidy
     go build -o sqlite2csv .
 ```
